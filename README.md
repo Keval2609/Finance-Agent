@@ -62,6 +62,17 @@ Run the command for your provider. Both require internet access.
 
 Omit the quoted question to enter it at the `Ask about a stock` prompt. Use the full Yahoo Finance ticker, including exchange suffixes such as `.NS` for NSE listings.
 
+## Financial news
+
+Add `--news` to request a company briefing from Yahoo Finance. This mode uses the same provider credentials as the regular research command.
+
+```powershell
+.\.venv\Scripts\python.exe finance_agent.py --news "Summarize recent news about RELIANCE.NS"
+.\.venv\Scripts\python.exe clf_agent.py --news "What are the latest three headlines for MSFT?"
+```
+
+The agent requests five stories per ticker by default and summarizes relevant items with publisher, date and link when available. Coverage depends on the Yahoo Finance feed. An empty result does not mean that nothing happened. Omit `--news` for questions combining news with prices or fundamentals.
+
 ## Troubleshooting
 
 | Problem | What to check |

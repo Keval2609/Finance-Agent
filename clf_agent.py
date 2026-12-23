@@ -9,9 +9,12 @@ from agno.models.openai.like import OpenAILike
 from agno.tools.yfinance import YFinanceTools
 from dotenv import load_dotenv
 
+from news_agent import create_news_agent
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--news", action="store_true", help="Summarize company news")
     parser.add_argument("question", nargs="?", help="A question in quotes")
     args = parser.parse_args()
 
@@ -28,12 +31,17 @@ def main():
     if not question:
         parser.error("Enter a question, including a ticker such as AAPL.")
 
+    model = OpenAILike(
+        id="@cf/zai-org/glm-4.7-flash",
+        api_key=api_token,
+        base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    )
+    if args.news:
+        create_news_agent(model).print_response(question)
+        return
+
     agent = Agent(
-        model=OpenAILike(
-            id="@cf/zai-org/glm-4.7-flash",
-            api_key=api_token,
-            base_url=f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        ),
+        model=model,
         tools=[YFinanceTools(all=True)],
         instructions=[
             "Use Yahoo Finance tools for market data. Never invent missing values.",

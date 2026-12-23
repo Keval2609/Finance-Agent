@@ -9,9 +9,12 @@ from agno.models.groq import Groq
 from agno.tools.yfinance import YFinanceTools
 from dotenv import load_dotenv
 
+from news_agent import create_news_agent
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--news", action="store_true", help="Summarize company news")
     parser.add_argument("question", nargs="?", help="A question in quotes")
     args = parser.parse_args()
 
@@ -23,8 +26,13 @@ def main():
     if not question:
         parser.error("Enter a question, including a ticker such as AAPL.")
 
+    model = Groq(id="qwen/qwen3.8-27b")
+    if args.news:
+        create_news_agent(model).print_response(question)
+        return
+
     agent = Agent(
-        model=Groq(id="qwen/qwen3.8-27b"),
+        model=model,
         tools=[YFinanceTools(all=True)],
         instructions=[
             "Use Yahoo Finance tools for market data. Never invent missing values.",
