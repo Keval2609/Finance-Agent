@@ -1,0 +1,5 @@
+agno>=2,<3
+groq
+python-dotenv
+yfinance
+openai
