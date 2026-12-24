@@ -1,5 +1,6 @@
-agno>=2,<3
-groq
-python-dotenv
-yfinance
-openai
+agno==2.9.0
+groq==1.7.0
+openai==3.76.1
+python-dotenv==1.2.4
+rich==15.0.0
+yfinance==1.9.0

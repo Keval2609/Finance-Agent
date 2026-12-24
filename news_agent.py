@@ -1,17 +1,7 @@
-"""Company news briefings for either model provider."""
+"""Compatibility entry point for company news briefings."""
 
-from agno.agent import Agent
-from agno.tools.yfinance import YFinanceTools
-
-from app.agents.prompts import NEWS_INSTRUCTIONS
+from app.agents.factory import create_agent
 
 
 def create_news_agent(model):
-    return Agent(
-        name="Financial News Agent",
-        model=model,
-        tools=[YFinanceTools(enable_stock_price=False, enable_company_news=True)],
-        add_datetime_to_context=True,
-        instructions=list(NEWS_INSTRUCTIONS),
-        markdown=True,
-    )
+    return create_agent(model, news=True)

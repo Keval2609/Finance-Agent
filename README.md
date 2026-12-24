@@ -2,12 +2,12 @@
 
 Ask a stock research question from the command line. Agno connects a language model to Yahoo Finance through `YFinanceTools`. Each run answers one question and exits.
 
-Choose one provider. Both scripts use the same research tools and instructions.
+Run `cli.py` with Groq (the default) or select Cloudflare Workers AI with `--provider cloudflare`. The original scripts still work.
 
-| Provider | Script | Model configured in the script |
-| --- | --- | --- |
-| Groq | `finance_agent.py` | `qwen/qwen3.8-27b` |
-| Cloudflare Workers AI | `clf_agent.py` | `@cf/zai-org/glm-4.7-flash` |
+| Provider | Original entry point | Model override | Default model |
+| --- | --- | --- | --- |
+| Groq | `finance_agent.py` | `GROQ_MODEL_ID` | `qwen/qwen3.8-27b` |
+| Cloudflare Workers AI | `clf_agent.py` | `CLOUDFLARE_MODEL_ID` | `@cf/zai-org/glm-4.7-flash` |
 
 ## 1. Install dependencies
 
@@ -46,7 +46,17 @@ The Cloudflare script uses the OpenAI-compatible client with your Cloudflare tok
 
 ## 3. Ask a question
 
-Run the command for your provider. Both require internet access.
+Research mode can fetch current prices, fundamentals, historical prices and company news. Use `--news` to limit the agent to company news. Live queries send your question to the selected provider and require internet access.
+
+```powershell
+.\.venv\Scripts\python.exe cli.py "Compare INFY.NS and TCS.NS by market cap."
+.\.venv\Scripts\python.exe cli.py --provider cloudflare --news "Summarize recent MSFT news."
+.\.venv\Scripts\python.exe cli.py --help
+```
+
+### Original entry points
+
+Each script defaults to its original provider. You can override it with `--provider groq` or `--provider cloudflare`.
 
 **Groq**
 
@@ -73,13 +83,39 @@ Add `--news` to request a company briefing from Yahoo Finance. This mode uses th
 
 The agent requests five stories per ticker by default and summarizes relevant items with publisher, date and link when available. Coverage depends on the Yahoo Finance feed. An empty result does not mean that nothing happened. Omit `--news` for questions combining news with prices or fundamentals.
 
+## 4. Use the service from Python
+
+```python
+from app.providers.groq import create_groq_model
+from app.services.research import run_research
+
+report = run_research("Show recent AAPL news", create_groq_model(), news=True)
+print(report.answer)
+print(report.tools_used)
+print(report.warnings)
+```
+
+Warnings cover tool failures flagged by Agno. A tool can also return missing data as text, so an empty warning list does not guarantee complete data.
+
+## 5. Run offline tests
+
+Install the development requirements to include pytest and the runtime packages. Run from the project root.
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -r requirements-dev.txt
+uv pip check --python .\.venv\Scripts\python.exe
+.\.venv\Scripts\python.exe -m pytest -q tests
+```
+
+The tests disable local dotenv loading and use fake credentials and simulated responses. They cover provider setup, tool access, agent creation, research reports and both command-line modes.
+
 ## Troubleshooting
 
 | Problem | What to check |
 | --- | --- |
 | Missing API credentials | Check the variable names for the script you ran. A stale shell variable can override a value in the local file. |
 | `ModuleNotFoundError` | Repeat the install command and run the script with the same virtual environment. |
-| Model unavailable or unknown | Check the model IDs available to your provider account. If needed, update the model `id` in the relevant script to one that supports tool calling. |
+| Model unavailable or unknown | Check the model IDs available to your provider account. If needed, set `GROQ_MODEL_ID` or `CLOUDFLARE_MODEL_ID` to one that supports tool calling. |
 | Missing or delayed quotes | Verify the ticker and exchange. Check the quote timestamp and currency before comparing prices. |
 
 The agent is designed for research. Market data may be delayed or incomplete, and model summaries can contain errors. Verify important figures against the original source.
