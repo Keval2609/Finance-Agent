@@ -9,6 +9,7 @@ from agno.models.openai.like import OpenAILike
 from agno.tools.yfinance import YFinanceTools
 from dotenv import load_dotenv
 
+from app.agents.prompts import RESEARCH_INSTRUCTIONS
 from news_agent import create_news_agent
 
 
@@ -43,14 +44,7 @@ def main():
     agent = Agent(
         model=model,
         tools=[YFinanceTools(all=True)],
-        instructions=[
-            "Use Yahoo Finance tools for market data. Never invent missing values.",
-            "Preserve ticker suffixes such as .NS. Ask for clarification if ambiguous.",
-            "Name the source and report currency and quote time when available. "
-            "Flag missing timestamps and explain that prices may be delayed.",
-            "Use a table for comparisons and explain financial terms simply.",
-            "Provide research only. Avoid personalized trading advice.",
-        ],
+        instructions=list(RESEARCH_INSTRUCTIONS),
         markdown=True,
     )
     agent.print_response(question)
