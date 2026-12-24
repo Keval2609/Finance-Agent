@@ -1,6 +1,6 @@
 # Finance Agent
 
-Ask a stock research question from the command line. Agno connects a language model to Yahoo Finance through `YFinanceTools`. Each run answers one question and exits.
+Ask stock research questions from the command line or through the [FastAPI backend](#5-run-the-research-api). Both use the same Agno service and read-only Yahoo Finance tools.
 
 Run `cli.py` with Groq (the default) or select Cloudflare Workers AI with `--provider cloudflare`. The original scripts still work.
 
@@ -95,9 +95,70 @@ print(report.tools_used)
 print(report.warnings)
 ```
 
-Warnings cover tool failures flagged by Agno. A tool can also return missing data as text, so an empty warning list does not guarantee complete data.
+The report includes tool names, sources and observation times. Warnings flag incomplete tool results and missing timestamps. The CLI supports direct service calls without a running API server.
 
-## 5. Run offline tests
+## 5. Run the research API
+
+Configure the provider credentials from step 2. The API defaults to Groq. To use Cloudflare, set `$env:RESEARCH_PROVIDER = "cloudflare"` before starting the server.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open [interactive docs](http://127.0.0.1:8000/docs) or check [health](http://127.0.0.1:8000/health). Health checks require no upstream access. In another PowerShell window, run
+
+```powershell
+$body = '{"question":"What is the latest available price?","ticker":"INFY.NS"}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/v1/research -ContentType 'application/json' -Body $body
+```
+
+Supply a nonblank question. The optional `ticker` accepts one symbol. For comparisons, include all symbols in the question, for example `Compare INFY.NS and TCS.NS`.
+
+An illustrative HTTP 200 response using a fixed test quote follows.
+
+```json
+{
+  "status": "ok",
+  "answer": "INFY.NS 1500 INR",
+  "sources": ["Yahoo Finance"],
+  "data_timestamps": [{
+    "ticker": "INFY.NS",
+    "tool": "get_current_stock_price",
+    "observed_at": "2023-11-14T22:13:20Z",
+    "retrieved_at": "2023-11-14T22:14:00Z",
+    "source": "Yahoo Finance"
+  }],
+  "warnings": []
+}
+```
+
+Each timestamp identifies a quote, historical bar, publication or fundamentals snapshot. Missing observation times appear as `null` with a warning. Retrieval time records when the tool collected the data. Model-generated figures still need independent verification.
+
+If a quote lookup returns no observations, the API can return HTTP 200 with this body.
+
+```json
+{
+  "status": "insufficient_data",
+  "answer": "Insufficient data to answer the question.",
+  "sources": [],
+  "data_timestamps": [],
+  "warnings": ["INFY.NS returned no data from get_current_stock_price.", "No evidence for INFY.NS."]
+}
+```
+
+Errors return `status` and a sanitized `message`.
+
+| HTTP | Status | Meaning |
+| --- | --- | --- |
+| 422 | `invalid_input` | Invalid body, blank question or malformed ticker |
+| 404 | `unknown_ticker` | Source explicitly rejected the symbol |
+| 503 | `data_unavailable` | Market service failed |
+| 502 | `provider_error` | Check provider configuration or availability |
+| 504 | `timeout` | Upstream timeout or 60-second request deadline |
+
+Each request creates a separate model and agent in the event loop's bounded thread pool. The HTTP deadline ends the wait for a response. A running blocking call can occupy its worker until the upstream operation finishes.
+
+## 6. Run offline tests
 
 Install the development requirements to include pytest and the runtime packages. Run from the project root.
 

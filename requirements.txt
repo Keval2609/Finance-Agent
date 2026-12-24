@@ -1,4 +1,7 @@
 agno==2.9.0
+fastapi==0.136.3
+pydantic==2.14.4
+uvicorn==0.55.0
 groq==1.7.0
 openai==3.76.1
 python-dotenv==1.2.4

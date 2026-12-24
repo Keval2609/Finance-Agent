@@ -1,8 +1,7 @@
 """Company news tools."""
 
-from agno.tools.yfinance import YFinanceTools
+from app.tools.market import MarketTools
 
 
-def create_news_tools() -> YFinanceTools:
-    # Agno enables stock prices by default.
-    return YFinanceTools(enable_stock_price=False, enable_company_news=True)
+def create_news_tools() -> MarketTools:
+    return MarketTools(enable_stock_price=False, enable_company_news=True)
