@@ -44,7 +44,26 @@ CLOUDFLARE_API_TOKEN=your_api_token
 
 The Cloudflare script uses the OpenAI-compatible client with your Cloudflare token. It does not require an OpenAI API key.
 
-## 3. Ask a question
+## 3. Start an interactive session
+
+```powershell
+.\.venv\Scripts\python.exe cli.py
+```
+
+Choose `1` for Groq or `2` for Cloudflare. You can also type the provider name or press Enter for Groq. The provider stays the same until you type `quit`.
+
+```text
+You: Compare INFY.NS and TCS.NS by market cap.
+Agent: [Answer]
+You: What is the latest AAPL price?
+Agent: [Answer]
+You: quit
+Agent: Goodbye!
+```
+
+Each question is independent. Include the ticker in each question. Use `--provider cloudflare` or `--provider groq` to skip the menu.
+
+### Run a single question and exit
 
 Research mode can fetch current prices, fundamentals, historical prices and company news. Use `--news` to limit the agent to company news. Live queries send your question to the selected provider and require internet access.
 
@@ -70,7 +89,7 @@ Each script defaults to its original provider. You can override it with `--provi
 .\.venv\Scripts\python.exe clf_agent.py "What is the latest available AAPL price? Include the currency and quote time."
 ```
 
-Omit the quoted question to enter it at the `Ask about a stock` prompt. Use the full Yahoo Finance ticker, including exchange suffixes such as `.NS` for NSE listings.
+Omit the quoted question to start an interactive session. Press Enter at the provider menu to use the script's default. Use the full Yahoo Finance ticker, including exchange suffixes such as `.NS` for NSE listings.
 
 ## Financial news
 

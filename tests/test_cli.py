@@ -31,7 +31,8 @@ def test_script_modes(entry, provider, news, interactive, monkeypatch, capsys):
     if news:
         args.append("--news")
     if interactive:
-        monkeypatch.setattr("builtins.input", lambda prompt: question)
+        replies = iter(["", question, "quit"])
+        monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
     else:
         args.append(question)
     monkeypatch.setattr(sys, "argv", args)
@@ -47,6 +48,35 @@ def test_script_modes(entry, provider, news, interactive, monkeypatch, capsys):
     monkeypatch.setattr(Agent, "run", fake_run)
     entry.main()
     assert "Result" in capsys.readouterr().out
+
+
+def test_interactive_session(monkeypatch, capsys):
+    replies = iter(["invalid", "2", "  ", "AAPL", "failed", "MSFT", " Quit "])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+    questions = []
+
+    def fake_run(agent, text, *, stream):
+        assert agent.model.id == "test-cloudflare"
+        questions.append(text)
+        if text == "failed":
+            raise TimeoutError
+        return RunOutput(status=RunStatus.completed, content=f"Answer for {text}")
+
+    monkeypatch.setattr(Agent, "run", fake_run)
+    cli.main([])
+    assert questions == ["AAPL", "failed", "MSFT"]
+    output = capsys.readouterr().out
+    assert "Answer for AAPL" in output
+    assert "Provider timed out" in output
+    assert "Answer for MSFT" in output
+    assert "Goodbye!" in output
+
+
+def test_quit_before_provider_setup(monkeypatch):
+    monkeypatch.setattr(config, "GROQ_API_KEY", "")
+    replies = iter(["quit"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(replies))
+    cli.main([])
 
 
 def test_provider_override_and_failed_run(monkeypatch, capsys):
