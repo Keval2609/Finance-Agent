@@ -6,11 +6,14 @@ from typing import Literal
 
 from agno.models.base import Model
 from agno.models.response import ToolExecution
+from agno.run.agent import RunOutput
 from agno.run.base import RunStatus
 from pydantic import ValidationError
 
+from app import config, observability
 from app.agents.factory import create_agent
-from app.tools.market import MarketResult
+from app.services.price_range import format_levels, range_request
+from app.tools.market import MarketResult, create_research_tools
 
 
 @dataclass(frozen=True)
@@ -48,8 +51,23 @@ class ResearchTimeout(ResearchError):
     pass
 
 
+def _final_answer(result: RunOutput) -> str:
+    # Agno accumulates assistant text across tool rounds in result.content.
+    if result.messages:
+        for message in reversed(result.messages):
+            if message.role in {"tool", "user"} or message.tool_calls:
+                break
+            if message.role == "assistant" and isinstance(message.content, str):
+                if text := message.content.strip():
+                    return text
+    elif isinstance(result.content, str) and result.content.strip():
+        return result.content.strip()
+    raise ResearchError("The agent returned no final text answer.")
+
+
 def _report(
     answer: str, calls: list[ToolExecution], ticker: str | None, require_evidence: bool,
+    missing_levels: list[str] | None = None,
 ) -> ResearchReport:
     timestamps = []
     warnings = []
@@ -92,7 +110,10 @@ def _report(
     if ticker and not any(item.ticker == ticker for item in timestamps):
         warnings.append(f"No evidence for {ticker}.")
         incomplete = True
-    if require_evidence and (incomplete or not timestamps):
+    if missing_levels:
+        warnings.extend(missing_levels)
+        status = "insufficient_data"
+    elif require_evidence and (incomplete or not timestamps):
         answer = "Insufficient data to answer the question."
         if not warnings:
             warnings.append("No supporting market data was returned.")
@@ -119,18 +140,33 @@ def run_research(
     if not question:
         raise ValueError("Enter a question, including a ticker such as AAPL.")
     if ticker:
+        ticker = ticker.strip().upper()
+        if not news and (request := range_request(question, ticker)):
+            with observability.span("price_range_lookup") as attrs:
+                attrs["research.mode"] = "price_range"
+                raw = create_research_tools().get_stock_fundamentals(ticker)
+            result = MarketResult.model_validate_json(raw)
+            data = result.observations[0].model_dump() if result.observations else {}
+            if request.matches_company(data):
+                answer, missing = format_levels(ticker, request.levels, data)
+                call = ToolExecution(
+                    tool_name="get_stock_fundamentals", tool_args={"symbol": ticker}, result=raw,
+                )
+                return _report(answer, [call], ticker, require_evidence, missing)
+            # An explicit company conflicts with the ticker. Ask the agent to clarify.
+            question += "\nThe company and ticker may conflict. Ask for clarification."
         question = f"{question}\nTicker: {ticker}"
 
     agent = create_agent(model, news=news)
     try:
-        result = agent.run(question, stream=False)
+        with observability.span("agent_research") as attrs:
+            attrs["research.mode"] = "agent"
+            attrs["provider"] = config.RESEARCH_PROVIDER
+            result = agent.run(question, stream=False)
     except Exception as exc:
         if isinstance(exc, TimeoutError) or getattr(exc, "status_code", None) in (408, 504):
             raise ResearchTimeout("Provider timed out.") from exc
         raise ResearchError("Provider request failed.") from exc
     if result.status != RunStatus.completed:
         raise ResearchError(f"Research did not complete ({result.status.value}).")
-    if not isinstance(result.content, str) or not result.content.strip():
-        raise ResearchError("The agent returned no text answer.")
-
-    return _report(result.content.strip(), result.tools or [], ticker, require_evidence)
+    return _report(_final_answer(result), result.tools or [], ticker, require_evidence)

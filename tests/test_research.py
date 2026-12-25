@@ -56,3 +56,50 @@ class ResearchTests(TestCase):
                 factory.return_value.run.return_value = RunOutput(status=status, content=content)
                 with self.assertRaises(ResearchError):
                     run_research("AAPL", Mock(spec=Model))
+
+
+def test_final_assistant_message():
+    from agno.models.message import Message
+
+    from app.services.research import _final_answer
+
+    messages = [
+        Message(role="assistant", content="First plan", tool_calls=[{"id": "1"}]),
+        Message(role="tool", content="First data"),
+        Message(role="assistant", content="Second plan", tool_calls=[{"id": "2"}]),
+        Message(role="tool", content="More data"),
+    ]
+    result = RunOutput(content="Accumulated commentary", messages=messages)
+    with TestCase().assertRaises(ResearchError):
+        _final_answer(result)
+    detail = "## Analysis\n" + "Full analysis. " * 100
+    result.messages.append(Message(role="assistant", content=detail))
+    assert _final_answer(result) == detail.strip()
+
+
+@patch("app.services.research.create_agent")
+def test_complex_or_ambiguous_range_uses_agent(factory):
+    factory.return_value.run.return_value = RunOutput(status=RunStatus.completed, content="Analysis")
+    for question, ticker, news in [
+        ("Compare INFY.NS and TCS.NS 52-week highs", "INFY.NS", False),
+        ("52-week high for INFY.NS and TCS.NS", "INFY.NS", False),
+        ("52-week high for TCS.NS", "INFY.NS", False),
+        ("52-week range as of May 2024", "INFY.NS", False),
+        ("52-week high and explain the trend", "INFY.NS", False),
+        ("52-week high", None, False),
+        ("52-week high", "INFY.NS", True),
+    ]:
+        report = run_research(question, Mock(spec=Model), ticker=ticker, news=news)
+        assert report.answer == "Analysis"
+
+
+@patch("app.services.research.create_agent")
+@patch("app.tools.market.yf.Ticker")
+def test_conflicting_company_uses_agent(stock, factory):
+    stock.return_value.info = {"longName": "Infosys Limited", "fiftyTwoWeekHigh": 1728}
+    factory.return_value.run.return_value = RunOutput(
+        status=RunStatus.completed, content="Which company did you mean?"
+    )
+    report = run_research("52-week high for Apple", Mock(spec=Model), ticker="INFY.NS")
+    factory.return_value.run.assert_called_once()
+    assert report.answer == "Which company did you mean?"

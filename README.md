@@ -133,6 +133,22 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/v1/research -ContentTy
 
 Supply a nonblank question. The optional `ticker` accepts one symbol. For comparisons, include all symbols in the question, for example `Compare INFY.NS and TCS.NS`.
 
+For a simple 52-week high, low or range, supply the ticker separately.
+
+```json
+{"question":"What is the 52-week high and low of Infosys?","ticker":"INFY.NS"}
+```
+
+The service formats these requests in Python using one Yahoo Finance fundamentals lookup. The API still checks provider configuration, but the lookup uses no model inference. With the offline test data, the answer reads
+
+```text
+Infosys (INFY.NS)
+52-week high: ₹1,728.00
+52-week low: ₹980.40
+```
+
+If a requested value is missing, the report returns `insufficient_data` and keeps any available value. Currency appears only when supplied by the source. Comparisons, historical dates, detailed questions and requests without a separate ticker use the agent. The API and CLI use the final assistant reply when Agno supplies message history.
+
 An illustrative HTTP 200 response using a fixed test quote follows.
 
 ```json
@@ -177,6 +193,39 @@ Errors return `status` and a sanitized `message`.
 
 Each request creates a separate model and agent in the event loop's bounded thread pool. The HTTP deadline ends the wait for a response. A running blocking call can occupy its worker until the upstream operation finishes.
 
+### Optional request tracing
+
+Every `POST /v1/research` response includes a server-generated `X-Request-ID` header, including validation failures. The response body stays the same. Tracing defaults to `off`. The CLI, health check and API documentation remain outside the tracing middleware.
+
+For local inspection, install the OpenTelemetry SDK alongside the normal runtime dependencies and restart the API.
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe opentelemetry-sdk==1.45.3
+$env:LOGFIRE_MODE = "local"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+The local exporter writes completed spans to the server terminal. It requires no account and sends no spans to Logfire. In another PowerShell window, send a synthetic invalid request to exercise validation without calling a model or market provider.
+
+```powershell
+curl.exe -i -X POST http://127.0.0.1:8000/v1/research -H 'Content-Type: application/json' --data-binary '{}'
+```
+
+Find the response's `X-Request-ID` value in the terminal under `request_id`. A 422 produces just the request span. A valid request also produces a linked `research_service` span and a span for `agent_research` or `price_range_lookup`. A timed-out worker may finish after its HTTP span.
+
+The application records the route template, timing, HTTP and research outcomes, error category, execution mode, provider and counts where applicable. It excludes questions, tickers, raw URLs, inbound headers, tool results, model output, credentials and exception text. These restrictions apply to application spans. Configure server access logs separately.
+
+For **hosted Logfire**, first inspect synthetic traces and run the offline privacy tests. Install the optional stack and supply a Logfire write token as `LOGFIRE_TOKEN` through your secret manager or ignored local configuration. Keep the token out of commands and Git.
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -r requirements-observability.txt
+uv pip check --python .\.venv\Scripts\python.exe
+$env:LOGFIRE_MODE = "hosted"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app
+```
+
+Search Logfire for the generated `request_id`. Verify a synthetic request before using real data. Enable export only in an environment where you intend to share traces. A token alone never enables export. Hosted mode is disabled when `CI=true` or `CI=1`. Missing dependencies, missing hosted credentials or initialization failures disable tracing with a warning. To turn it off, set `$env:LOGFIRE_MODE = "off"` and restart.
+
 ## 6. Run offline tests
 
 Install the development requirements to include pytest and the runtime packages. Run from the project root.
@@ -188,6 +237,8 @@ uv pip check --python .\.venv\Scripts\python.exe
 ```
 
 The tests disable local dotenv loading and use fake credentials and simulated responses. They cover provider setup, tool access, agent creation, research reports and both command-line modes.
+
+Install the optional SDK to include the in-memory tracing tests. Without it, pytest skips SDK-dependent tests. The suite disables hosted export and uses a simulated Logfire client for configuration checks.
 
 ## Troubleshooting
 

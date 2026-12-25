@@ -6,6 +6,8 @@ import pytest
 
 os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 os.environ["AGNO_TELEMETRY"] = "false"
+os.environ["LOGFIRE_MODE"] = "off"
+os.environ["LOGFIRE_TOKEN"] = ""
 
 
 @pytest.fixture

@@ -131,7 +131,7 @@ async def test_agno_tool_round_trip(client, monkeypatch):
         "name": "get_current_stock_price", "arguments": '{"symbol":"INFY.NS"}',
     }}
     invoke = Mock(side_effect=[
-        completion({"role": "assistant", "tool_calls": [tool]}, "tool_calls"),
+        completion({"role": "assistant", "content": "Let me check.", "tool_calls": [tool]}, "tool_calls"),
         completion({"role": "assistant", "content": "INFY.NS 1500 INR"}, "stop"),
     ])
     sdk = Mock()
@@ -142,5 +142,75 @@ async def test_agno_tool_round_trip(client, monkeypatch):
     ))
     response = await client.post(URL, json={"question": "What is the latest available price?", "ticker": "INFY.NS"})
     assert response.json()["status"] == "ok", response.text
+    assert response.json()["answer"] == "INFY.NS 1500 INR"
     assert invoke.call_count == 2
     assert response.json()["data_timestamps"][0]["observed_at"] == "2023-11-14T22:13:20Z"
+
+
+@pytest.fixture
+def fundamentals(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from app.tools import market
+
+    info = {"longName": "Infosys", "currency": "INR", "fiftyTwoWeekHigh": 1728,
+            "fiftyTwoWeekLow": 980.4, "regularMarketPrice": 1083.5}
+    lookup = Mock(return_value=SimpleNamespace(info=info))
+    monkeypatch.setattr(market.yf, "Ticker", lookup)
+    monkeypatch.setattr(Agent, "run", lambda *a, **kw: pytest.fail("Unexpected inference"))
+    return info, lookup
+
+
+@pytest.mark.parametrize("provider", ["groq", "cloudflare"])
+async def test_infosys_range(client, fundamentals, monkeypatch, provider):
+    monkeypatch.setattr(config, "RESEARCH_PROVIDER", provider)
+    monkeypatch.setattr(config, "CLOUDFLARE_ACCOUNT_ID", "demo")
+    monkeypatch.setattr(config, "CLOUDFLARE_API_TOKEN", "fake")
+    response = await client.post(URL, json={
+        "question": "what is 52 week high and low of infosys?", "ticker": "INFY.NS",
+    })
+    data = response.json()
+    assert data["status"] == "ok"
+    assert data["answer"] == "Infosys (INFY.NS)\n52-week high: ₹1,728.00\n52-week low: ₹980.40"
+    fundamentals[1].assert_called_once_with("INFY.NS")
+    stamp, = data["data_timestamps"]
+    assert stamp["tool"] == "get_stock_fundamentals"
+    assert stamp["observed_at"] is None
+    assert data["sources"] == ["Yahoo Finance"]
+    assert "no observation time" in data["warnings"][0]
+
+
+@pytest.mark.parametrize("question,line", [
+    ("52w high", "52-week high: 1,728.00"),
+    ("What is the 52-week low for INFY.NS?", "52-week low: 980.40"),
+])
+async def test_single_level_without_currency(client, fundamentals, question, line):
+    del fundamentals[0]["currency"]
+    response = await client.post(URL, json={"question": question, "ticker": "INFY.NS"})
+    assert response.json()["answer"] == "Infosys (INFY.NS)\n" + line
+
+
+@pytest.mark.parametrize("value", [None, float("inf"), "unknown", False])
+async def test_partial_range(client, fundamentals, value):
+    fundamentals[0]["fiftyTwoWeekLow"] = value
+    response = await client.post(URL, json={"question": "52-week range", "ticker": "INFY.NS"})
+    report = response.json()
+    assert report["status"] == "insufficient_data"
+    assert report["answer"] == "Infosys (INFY.NS)\n52-week high: ₹1,728.00"
+    assert any("52-week low" in warning for warning in report["warnings"])
+
+
+async def test_empty_range(client, fundamentals):
+    fundamentals[0].clear()
+    response = await client.post(URL, json={"question": "52 week low", "ticker": "INFY.NS"})
+    assert response.json()["status"] == "insufficient_data"
+    assert response.json()["answer"] == "Insufficient data to answer the question."
+
+
+async def test_range_market_error(client, quotes):
+    quotes["INFY.NS"] = ConnectionError("private")
+    response = await client.post(URL, json={"question": "52w high", "ticker": "INFY.NS"})
+    assert response.status_code == 503
+    assert response.json()["status"] == "data_unavailable"
+    assert "private" not in response.text

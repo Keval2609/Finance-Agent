@@ -69,11 +69,11 @@ def _quote(stock):
 
 def _fundamentals(stock):
     info = stock.info or {}
-    fields = ("longName", "sector", "industry", "marketCap", "forwardPE",
+    fields = ("longName", "shortName", "sector", "industry", "marketCap", "forwardPE",
               "priceToBook", "dividendYield", "trailingEps", "beta",
               "fiftyTwoWeekHigh", "fiftyTwoWeekLow")
     data = {key: info[key] for key in fields if info.get(key) is not None}
-    return [dict(data, observed_at=None)] if data else []
+    return [dict(data, currency=info.get("currency"), observed_at=None)] if data else []
 
 
 class MarketTools(YFinanceTools):
@@ -82,7 +82,9 @@ class MarketTools(YFinanceTools):
         return _fetch(symbol, _quote)
 
     def get_stock_fundamentals(self, symbol: str) -> str:
-        """Get company information, market cap, earnings and valuation ratios."""
+        """Get 52-week high and low, currency, company name, market cap, forward P/E,
+        price/book, trailing EPS, dividend yield, beta, sector and industry.
+        """
         return _fetch(symbol, _fundamentals)
 
     def get_historical_stock_prices(self, symbol: str, period: str = "1mo", interval: str = "1d") -> str:
