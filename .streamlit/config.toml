@@ -1,0 +1,21 @@
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+font = "IBM Plex Sans, Segoe UI, sans-serif"
+primaryColor = "#174F78"
+textColor = "#192B3C"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F7"
+borderColor = "#DCE2E8"
+baseRadius = "5px"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#F3F5F7"
+secondaryBackgroundColor = "#FFFFFF"

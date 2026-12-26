@@ -226,12 +226,27 @@ $env:LOGFIRE_MODE = "hosted"
 
 Search Logfire for the generated `request_id`. Verify a synthetic request before using real data. Enable export only in an environment where you intend to share traces. A token alone never enables export. Hosted mode is disabled when `CI=true` or `CI=1`. Missing dependencies, missing hosted credentials or initialization failures disable tracing with a warning. To turn it off, set `$env:LOGFIRE_MODE = "off"` and restart.
 
-## 6. Run offline tests
+## 6. Streamlit equity research
 
-Install the development requirements to include pytest and the runtime packages. Run from the project root.
+Start FastAPI as described in section 5. In a second PowerShell window at the project root, run
 
 ```powershell
-uv pip install --python .\.venv\Scripts\python.exe -r requirements-dev.txt
+uv pip install --python .\.venv\Scripts\python.exe -r requirements-frontend.txt
+.\.venv\Scripts\python.exe -m streamlit run frontend/main.py --server.address 127.0.0.1
+```
+
+Open [the workspace](http://127.0.0.1:8501). Select an example to fill the form, then choose **Run research**. Enter one optional ticker or include all comparison symbols in the question. Check the tickers in the returned sources and review any missing data warnings. Observation times and retrieval times are shown separately.
+
+The sidebar keeps the last 20 reports in the current Streamlit session. Reopening a report shows the original results. Run it again for fresh data. Each question is independent. Reloading the tab can reset history.
+
+The UI connects to `http://127.0.0.1:8000` by default. Set `$env:FINANCE_API_URL` in the frontend terminal to use a different trusted API address. Configure provider credentials only on the backend.
+
+## 7. Run offline tests
+
+Run from the project root with both dependency sets installed. Frontend tests skip if Streamlit is absent.
+
+```powershell
+uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt -r requirements-frontend.txt
 uv pip check --python .\.venv\Scripts\python.exe
 .\.venv\Scripts\python.exe -m pytest -q tests
 ```

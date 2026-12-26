@@ -1,0 +1,57 @@
+[data-testid="stMainBlockContainer"] {
+    max-width: 1100px;
+    padding: 3.75rem clamp(1rem, 4vw, 3rem) 4rem;
+}
+[data-testid="stMain"] h1 {font-size: 2rem; letter-spacing: -.035em; padding-bottom: 1.1rem;}
+[data-testid="stSidebar"] h3 {font-size: 1.2rem; padding-bottom: .9rem;}
+[data-testid="stMain"] h3 {font-size: 1.1rem;}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {color: #526373;}
+.st-key-examples, .st-key-history {gap: 0;}
+.st-key-examples button, .st-key-history button {
+    justify-content: flex-start;
+    text-align: left;
+    border-radius: 0;
+    border-bottom: 1px solid #dce2e8;
+    padding: .75rem .25rem;
+    color: #174f78;
+}
+.st-key-examples button:hover, .st-key-history button:hover {background: #e9eff5;}
+.st-key-history button p {font-size: .92rem; overflow-wrap: anywhere;}
+.st-key-examples button {max-width: 42rem;}
+h2.query {font-size: 1.35rem; margin: 0; padding: 0; overflow-wrap: anywhere;}
+.notice {padding-left: .8rem; border-left: 3px solid #976600; color: #754b00;}
+.research {
+    font-variant-numeric: tabular-nums;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+    padding: .75rem 0;
+}
+.research :is(p, li) {max-width: 76ch; line-height: 1.65;}
+.research :is(h1,h2,h3) {font-size: 1.15rem; letter-spacing: normal;}
+.research table {width: 100%; border-collapse: collapse;}
+.research :is(th,td) {
+    border: 0;
+    border-bottom: 1px solid #dce2e8;
+    padding: .65rem .8rem;
+    white-space: nowrap;
+    text-align: right;
+}
+.research :is(th,td):first-child {text-align: left;}
+.research th {background: #f3f5f7;}
+@media (max-width: 640px) {
+    [data-testid="stMain"] h1 {font-size: 1.65rem;}
+    .research {font-size: .95rem;}
+}
+
+[data-testid="stForm"] {container-type: inline-size;}
+@container (max-width: 730px) {
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"] {flex-wrap: wrap;}
+    [data-testid="stForm"] [data-testid="stColumn"] {min-width: 9rem; flex: 1 1 9rem;}
+    [data-testid="stForm"] [data-testid="stColumn"]:first-child {flex-basis: 100%;}
+}
+.st-key-examples button *, .st-key-history button * {
+    justify-content: flex-start;
+    text-align: left;
+}
+[data-testid="stDivider"] hr, [data-testid="stMain"] hr {margin: .5rem 0;}
+[data-testid="stCaptionContainer"] {opacity: 1;}

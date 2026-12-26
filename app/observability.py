@@ -2,6 +2,7 @@
 
 import logging
 import os
+import sys
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -44,7 +45,7 @@ def local_backend(exporter=None) -> Backend:
 
     provider = TracerProvider(resource=Resource({"service.name": "finance-agent"}),
                               shutdown_on_exit=False)
-    provider.add_span_processor(SimpleSpanProcessor(exporter or ConsoleSpanExporter()))
+    provider.add_span_processor(SimpleSpanProcessor(exporter or ConsoleSpanExporter(out=sys.stdout)))
     tracer = provider.get_tracer("finance-agent")
 
     def start(name):
